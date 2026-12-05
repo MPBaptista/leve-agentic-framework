@@ -1,67 +1,54 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# Double-clickable launcher: make sure llama.cpp is serving, then open Pi.
+#
+# - If a healthy llama.cpp server is already running, it is reused and left running.
+# - If this launcher starts the server, it stops it again when Pi exits.
+# - Pi starts in $LEVE_WORKSPACE (default: your home folder).
+set -uo pipefail
 
-# leve-agentic-framework Launcher: Start llama.cpp and Pi
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$REPO_DIR" || exit 1
 
-# Configuration
-REPO_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-SETUP_SCRIPT="$REPO_DIR/setup.sh"
-LLAMA_CMD="$REPO_DIR/scripts/start-llama-multi.command"
-MODEL_MAP_FILE="$HOME/.pi/agent/model-map.json"
-PORT=8080
+pause_and_exit() {
+  echo ""
+  read -r -p "Press Enter to close this window..." _ || true
+  exit "$1"
+}
 
-echo "🚀 Starting leve-agentic-framework..."
-
-# 1. Zero-Touch Setup: Check if configuration exists
-if [ ! -f "$MODEL_MAP_FILE" ]; then
-    echo "🔍 Configuration not found. Running initial setup..."
-    bash "$SETUP_SCRIPT" --global
-    echo "  ✅ Setup complete."
-else
-    echo "  ✅ Configuration detected. Skipping setup."
+if [ ! -f config/leve.env ]; then
+  echo "No configuration found. Run this once in Terminal:"
+  echo "  ./setup.sh configure"
+  pause_and_exit 1
 fi
 
-# 2. Start llama.cpp in the background
-if [ -f "$LLAMA_CMD" ]; then
-    # Ensure no old instances are running on the target port
-    echo "  🧹 Cleaning up any existing llama-server instances..."
-    pkill -9 llama-server || true
-    sleep 1
+set -a
+# shellcheck disable=SC1091
+. config/leve.env
+set +a
 
-    echo "  🚀 Starting llama.cpp in background..."
-    # Run with logging to a file in the current directory for debugging
-    bash "$LLAMA_CMD" > llama_server.log 2>&1 &
-    LLAMA_PID=$!
-    echo "  ✅ llama.cpp started in background (PID: $LLAMA_PID). Logs: ./llama_server.log"
-else
-    echo "  ❌ Error: $LLAMA_CMD not found."
-    exit 1
+echo "Starting leve-agentic-framework..."
+if ! output="$(bash scripts/start-llama.sh start 2>&1)"; then
+  echo "$output"
+  pause_and_exit 1
 fi
+echo "$output"
 
-# 3. Wait for the server to become ready
-echo "  ⏳ Waiting for llama.cpp server on port $PORT..."
-MAX_RETRIES=30
-COUNT=0
+state="$(printf '%s\n' "$output" | sed -n 's/^LEVE_LLAMA_STATE=//p' | tail -n 1)"
+url="$(printf '%s\n' "$output" | sed -n 's/^LEVE_LLAMA_URL=//p' | tail -n 1)"
 
-while ! nc -z localhost $PORT; do
-  sleep 2
-  COUNT=$((COUNT+1))
-  if [ $COUNT -ge $MAX_RETRIES ]; then
-    echo "  ❌ Error: llama.cpp server failed to start within 60 seconds."
-    kill $LLAMA_PID
-    exit 1
-  fi
-  echo -n "."
-done
+# Pi's built-in llama.cpp provider reads this variable instead of its default port.
+export LLAMA_BASE_URL="$url"
 
-echo -e "\n  ✅ llama.cpp is online!"
+cd "${LEVE_WORKSPACE:-$HOME}" || exit 1
+echo "Launching Pi in $(pwd)..."
+pi "$@"
+status=$?
 
-# 4. Launch Pi
-echo "  🚀 Launching Pi..."
-echo ""
-pi
-
-# 5. Cleanup on exit
-echo ""
-echo "  🛑 Pi closed. Shutting down llama.cpp..."
-kill $LLAMA_PID
-echo "  👋 Goodbye!"
+if [ "$state" = "started" ]; then
+  echo ""
+  bash "$REPO_DIR/scripts/start-llama.sh" stop
+else
+  echo ""
+  echo "llama.cpp was already running before this launch, so it was left running."
+fi
+exit "$status"

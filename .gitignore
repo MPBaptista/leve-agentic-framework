@@ -1,0 +1,19 @@
+# Local configuration (models and ports on this machine)
+config/leve.env
+
+# Runtime output
+logs/
+runs/
+.leve/
+
+# OS and editor noise
+.DS_Store
+*.swp
+
+# Python and Node caches
+__pycache__/
+*.pyc
+node_modules/
+
+# Evaluation workspaces are created under the system temp dir, but never commit stray copies
+evals/workspaces/
