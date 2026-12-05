@@ -1,0 +1,19 @@
+{
+  "profiles": {
+    "small_efficient": {
+      "min_ram_gb": 4,
+      "min_vram_gb": 2,
+      "description": "Fast, lightweight models for simple tasks (e.g., Llama-3-8B-Q4)"
+    },
+    "medium_balanced": {
+      "min_ram_gb": 16,
+      "min_vram_gb": 8,
+      "description": "Balanced reasoning and speed (e.g., Mistral-7B-v0.3 or Llama-3-8B-Q8)"
+    },
+    "large_reasoning": {
+      "min_ram_gb": 32,
+      "min_vram_gb": 16,
+      "description": "Deep reasoning and complex tasks (e.g., Command-R or Llama-3-70B-Q4)"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+[
+  {
+    "id": "task_001",
+    "description": "Create a python script named 'hello.py' that prints 'Hello, Leve!'",
+    "success_criteria": {
+      "type": "file_exists_and_content",
+      "file": "hello.py",
+      "content": "Hello, Leve!"
+    }
+  },
+  {
+    "id": "task_002",
+    "description": "Create a directory named 'test_dir' and a file inside it named 'test.txt'",
+    "success_criteria": {
+      "type": "directory_and_file",
+      "directory": "test_dir",
+      "file": "test_dir/test.txt"
+    }
+  }
+]
