@@ -14,7 +14,8 @@ with the full Pi event stream for each task.
 
 Examples:
   python3 evals/eval_runner.py --model llama.cpp/Ornith-1.5-9B-Q8_0
-  python3 evals/eval_runner.py --model llama.cpp/gemma-4-26B-A4B-it-UD-Q4_K_XL --only fix-bug-003
+  python3 evals/eval_runner.py --model ollama/qwen2.5-coder:7b --only fix-bug-003
+  python3 evals/eval_runner.py --model openai/gpt-5-mini
   python3 evals/eval_runner.py --list
   python3 -m unittest discover -s tests -p 'test_*.py'     # tests for this runner
 """
@@ -341,7 +342,7 @@ def print_table(results: list) -> None:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--model", help="Pi model reference, e.g. llama.cpp/Ornith-1.5-9B-Q8_0")
+    parser.add_argument("--model", help="Pi model reference, e.g. llama.cpp/<id>, ollama/<id>, or openai/<id>")
     parser.add_argument("--tasks", type=Path, default=TASKS_FILE, help="task file (default: evals/golden_tasks.json)")
     parser.add_argument("--only", help="comma-separated task ids to run")
     parser.add_argument("--timeout", type=int, default=900, help="seconds per task (default 900)")
@@ -372,7 +373,7 @@ def main(argv=None) -> int:
         return 0
 
     if not args.model:
-        print("error: --model is required (e.g. llama.cpp/<model-id>)", file=sys.stderr)
+        print("error: --model is required (e.g. <provider>/<model-id>)", file=sys.stderr)
         return 2
     if not shutil.which(args.pi) and not Path(args.pi).is_file():
         print(f"error: pi not found ({args.pi}). Install Pi or pass --pi.", file=sys.stderr)

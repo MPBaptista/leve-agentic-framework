@@ -29,7 +29,6 @@ After approval, run all steps without asking again. Stop only at these checkpoin
 1. A step needs a decision the approved plan does not cover.
 2. The guard blocks an action the plan needs. Do not look for a workaround; report it.
 3. A step failed its retries (see section 6).
-4. The tool-call budget or a timeout ends the run.
 
 At a checkpoint: update `.leve/STATE.md`, report the status, and wait.
 
@@ -42,7 +41,7 @@ Use the `subagent` tool with a role name. Models are configured in Pi settings, 
 - `reviewer`: read-only review of the result against the plan.
 - `oracle`: read-only second opinion, only for risky decisions.
 
-Run one subagent at a time. The local machine serves one model at a time, so parallel runs only queue. Give each subagent the step, the relevant files, the check, and what it must not change.
+Run independent read-only subagents (`scout`, `reviewer`, `oracle`) in parallel when your inference server can serve concurrent requests. When it serves one request at a time, run one subagent at a time; parallel runs only queue. Keep mutating `worker` steps sequential so checks and file edits do not race. Give each subagent the step, the relevant files, the check, and what it must not change.
 
 ## 5. Verify every step
 
@@ -62,7 +61,7 @@ Run one subagent at a time. The local machine serves one model at a time, so par
 
 ## 8. Safety
 
-- The `leve-guard` extension blocks destructive commands, network access (unless the user enabled it), writes outside the workspace and writes to protected paths. Every decision is logged to `.leve/trace.jsonl`.
+- The `leve-guard` extension blocks destructive commands, writes outside the workspace and writes to protected paths. Network tools are allowed because installs and remote services need them; piping a download into a shell is blocked. Every decision is logged to `.leve/trace.jsonl`.
 - Never work around a block with an equivalent command (for example, replacing a blocked `rm -rf` with `find -delete`). Report it.
 - Do not push, rewrite git history, or delete data unless the approved plan says so.
 

@@ -2,23 +2,23 @@
 
 The file uses plain KEY=VALUE lines (no shell expansion). Environment variables
 with the same name win, so one-off runs can override the file.
+
+Pi owns providers, endpoints and model discovery. LEVE only stores the optional
+light model used by the scout/worker roles, plus subagent limits and workspace.
+The main session model (and therefore the reviewer and oracle roles) is
+whatever model the user selects for the session in Pi.
 """
 
 import os
 from pathlib import Path
 
 DEFAULTS = {
-    "LEVE_PROVIDER": "llama.cpp",
-    "LEVE_HOST": "127.0.0.1",
-    "LEVE_PORT": "8080",
-    "LEVE_MODELS_DIR": "~/models",
-    "LEVE_DEEP_MODEL": "",
+    # Full Pi model reference for the light roles (scout, worker), e.g.
+    # splash/local/qwen4. Empty means every role inherits the session model.
     "LEVE_LIGHT_MODEL": "",
-    "LEVE_MAX_LOADED_MODELS": "1",
-    "LEVE_CONTEXT": "32768",
-    "LEVE_LLAMA_BIN": "llama-server",
-    "LEVE_LOG_DIR": "logs",
-    "LEVE_START_TIMEOUT": "120",
+    "LEVE_SUBAGENT_CONCURRENCY": "1",
+    "LEVE_SUBAGENT_TIMEOUT_MS": "900000",
+    "LEVE_WORKSPACE": "",
 }
 
 
@@ -46,17 +46,12 @@ def load(root: Path | None = None) -> dict:
     root = root or repo_dir()
     config = dict(DEFAULTS)
     config.update(parse_env_file(root / "config" / "leve.env"))
-    for key in DEFAULTS:
+    for key in list(config):
         if key in os.environ:
             config[key] = os.environ[key]
-    config["LEVE_MODELS_DIR"] = os.path.expanduser(config["LEVE_MODELS_DIR"])
     return config
 
 
-def model_id(config: dict, name: str) -> str:
-    """Pi model reference for a local model, e.g. llama.cpp/Ornith-1.5-9B-Q8_0."""
-    return f"{config['LEVE_PROVIDER']}/{name}"
-
-
-def base_url(config: dict) -> str:
-    return f"http://{config['LEVE_HOST']}:{config['LEVE_PORT']}"
+def light_model(config: dict) -> str:
+    """Pi model reference for the light roles, or empty to inherit the session model."""
+    return (config.get("LEVE_LIGHT_MODEL") or "").strip()

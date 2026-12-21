@@ -3,13 +3,17 @@
 
 What it owns (and nothing else):
   settings.json
-    subagents.agentOverrides.{worker,scout,reviewer,oracle}.{model,tools}
-    subagents.defaultSubagentOnlyExtensions   (adds the leve-guard path)
+    subagents.agentOverrides.{worker,scout}.model   (light model or "inherit")
+    subagents.agentOverrides.{reviewer,oracle}.model ("inherit" = session model)
+    subagents.agentOverrides.<role>.tools           (per-role allowlist)
+    subagents.defaultSubagentOnlyExtensions         (adds the leve-guard path)
   extensions/subagent/config.json
-    maxSubagentDepth, timeoutMs
+    maxSubagentDepth, timeoutMs, globalConcurrencyLimit
 
-Every other key is left as it was. A timestamped backup is written before any
-change, and running the script twice changes nothing the second time.
+It does not set defaultProvider/defaultModel: the user chooses the main
+session model in Pi, and reviewer/oracle inherit it. Every other key is left as
+it was. A timestamped backup is written before any change, and running the
+script twice changes nothing the second time.
 
 Why these keys: pi-subagents reads its per-role model and tool settings from
 settings.json and its limits from extensions/subagent/config.json. A file named
@@ -32,8 +36,8 @@ ROLE_TOOLS = {
     # The worker is the only role that edits files and runs commands.
     "worker": "read,bash,edit,write,grep,find,ls",
 }
-# Scout and worker are the cheap, fast tier. Reviewer and oracle reuse the main
-# (deep) model, so with one model loaded at a time they do not force a swap.
+# Scout and worker are the cheap, fast tier. Reviewer and oracle inherit the
+# main session model, so the user can choose it per session in Pi.
 LIGHT_ROLES = ("scout", "worker")
 INHERIT_ROLES = ("reviewer", "oracle")
 GUARD_SUFFIX = "extensions/leve-guard/index.js"
@@ -48,14 +52,15 @@ def load_json(path: Path) -> dict:
 
 def merged(settings: dict, args) -> dict:
     out = copy.deepcopy(settings)
+    light = (getattr(args, "light", "") or "").strip()
+
     sub = out.setdefault("subagents", {})
     overrides = sub.setdefault("agentOverrides", {})
     for role, tools in ROLE_TOOLS.items():
         entry = overrides.setdefault(role, {})
         entry["tools"] = tools.split(",")  # pi-subagents requires an array of strings
         if role in LIGHT_ROLES:
-            if args.light:
-                entry["model"] = f"{args.provider}/{args.light}"
+            entry["model"] = light or "inherit"
         elif role in INHERIT_ROLES:
             entry["model"] = "inherit"
 
@@ -65,10 +70,14 @@ def merged(settings: dict, args) -> dict:
     return out
 
 
-def merged_subagent_config(current: dict) -> dict:
+def merged_subagent_config(current: dict, timeout_ms: int = 900000, concurrency: int = 1) -> dict:
     out = copy.deepcopy(current)
     out["maxSubagentDepth"] = 1  # workers cannot spawn further subagents
-    out["timeoutMs"] = 900000  # 15 minutes per run; local models are slow
+    out["timeoutMs"] = timeout_ms  # local models can be slow
+    if concurrency > 0:
+        # 1 runs one child at a time; raise it when the inference server can
+        # handle concurrent requests.
+        out["globalConcurrencyLimit"] = concurrency
     return out
 
 
@@ -83,10 +92,16 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--agent-dir", required=True, help="Pi agent directory, usually ~/.pi/agent")
     parser.add_argument("--repo", required=True, help="absolute path of this repository")
-    parser.add_argument("--provider", default="llama.cpp")
-    parser.add_argument("--light", default="", help="lightweight model id, without .gguf")
+    parser.add_argument("--light", default="", help="Pi model reference for scout/worker (provider/model); empty = inherit")
+    parser.add_argument("--concurrency", type=int, default=1, help="max concurrent subagent children")
+    parser.add_argument("--timeout-ms", type=int, default=900000, help="subagent run timeout in milliseconds")
     parser.add_argument("--dry-run", action="store_true", help="show what would change, write nothing")
     args = parser.parse_args(argv)
+
+    if args.concurrency < 0:
+        parser.error("--concurrency must be >= 0")
+    if args.timeout_ms <= 0:
+        parser.error("--timeout-ms must be > 0")
 
     agent_dir = Path(args.agent_dir).expanduser()
     settings_path = agent_dir / "settings.json"
@@ -95,7 +110,7 @@ def main(argv=None) -> int:
     settings_before = load_json(settings_path)
     settings_after = merged(settings_before, args)
     cfg_before = load_json(subagent_cfg_path)
-    cfg_after = merged_subagent_config(cfg_before)
+    cfg_after = merged_subagent_config(cfg_before, timeout_ms=args.timeout_ms, concurrency=args.concurrency)
 
     changes = []
     if settings_after != settings_before:

@@ -1,11 +1,11 @@
 {
   "name": "leve-agentic-framework",
   "version": "0.2.0",
-  "description": "Orchestrator skills, a guard extension and evals for running coding agents on local llama.cpp models through Pi.",
+  "description": "Orchestrator skills, a guard extension and evals for running coding agents through Pi on local models.",
   "license": "MIT",
   "private": true,
   "type": "module",
-  "keywords": ["pi-package", "llama.cpp", "agents", "orchestration"],
+  "keywords": ["pi-package", "agents", "orchestration", "local-llm"],
   "pi": {
     "extensions": ["./extensions/leve-guard/index.js"],
     "skills": ["./skills"],
