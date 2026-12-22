@@ -113,7 +113,7 @@ This runs `node --test tests/guard.test.mjs` (guard rules) and `python3 -m unitt
 | `scripts/project_policy.py` | Adds or refreshes the policy block in a project's `AGENTS.md` |
 | `extensions/leve-guard/` | The guard extension |
 | `skills/orchestrator/` | Workflow rules: triage, plan and approval, delegation, verification, recovery, state |
-| `skills/` (others) | `software-engineer`, `test-engineer`, `doc-architect` |
+| `skills/` (others) | `software-engineer`, `test-engineer`, `doc-architect`, `security-auditor` |
 | `prompts/` | Prompt templates (`/go`, `/dev-mode`, `/refactor`) |
 | `workflows/fix-and-test.js` | Worker-until-the-gate-passes workflow |
 | `templates/AGENTS.project.md` | The policy block that `./setup.sh project` installs |
